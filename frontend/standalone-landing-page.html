@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Lead Generation Machine</title>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState } = React;
+
+        // Configuration - Change this to your backend URL if needed
+        const API_BASE_URL = "http://localhost:8000";
+
+        // Lead Generation Form Component
+        function LeadGenerationForm({ onResult, onError, onLoadingChange, isLoading }) {
+            const [formData, setFormData] = useState({
+                industry: "",
+                location: "",
+                search_limit: 20
+            });
+            const [errors, setErrors] = useState({});
+
+            const validateForm = () => {
+                const newErrors = {};
+
+                if (!formData.industry.trim()) {
+                    newErrors.industry = "Industry is required";
+                }
+
+                if (!formData.location.trim()) {
+                    newErrors.location = "Location is required";
+                }
+
+                if (formData.search_limit < 1 || formData.search_limit > 200) {
+                    newErrors.search_limit = "Search limit must be between 1 and 200";
+                }
+
+                setErrors(newErrors);
+                return Object.keys(newErrors).length === 0;
+            };
+
+            const handleSubmit = async (e) => {
+                e.preventDefault();
+
+                if (!validateForm()) {
+                    return;
+                }
+
+                try {
+                    onLoadingChange(true);
+                    onError("");
+
+                    // Make API call to backend
+                    const response = await fetch(`${API_BASE_URL}/api/v1/generate-leads`, {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                        },
+                        body: JSON.stringify(formData),
+                    });
+
+                    const result = await response.json();
+
+                    if (!response.ok) {
+                        throw new Error(result.detail || result.message || "Failed to generate leads");
+                    }
+
+                    onResult(result);
+                } catch (error) {
+                    console.error("Lead generation error:", error);
+                    onError(error instanceof Error ? error.message : "An unexpected error occurred");
+                } finally {
+                    onLoadingChange(false);
+                }
+            };
+
+            const handleInputChange = (field, value) => {
+                setFormData(prev => ({ ...prev, [field]: value }));
+                
+                // Clear error for this field when user starts typing
+                if (errors[field]) {
+                    const newErrors = { ...errors };
+                    delete newErrors[field];
+                    setErrors(newErrors);
+                }
+            };
+
+            return (
+                <form onSubmit={handleSubmit} className="space-y-6">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        {/* Industry Input */}
+                        <div>
+                            <label htmlFor="industry" className="block text-sm font-medium text-gray-700 mb-2">
+                                Industry *
+                            </label>
+                            <input
+                                type="text"
+                                id="industry"
+                                value={formData.industry}
+                                onChange={(e) => handleInputChange("industry", e.target.value)}
+                                placeholder="e.g. restaurants, plumbing, dental"
+                                className={`w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 ${
+                                    errors.industry ? "border-red-500" : ""
+                                }`}
+                                disabled={isLoading}
+                            />
+                            {errors.industry && (
+                                <p className="mt-1 text-sm text-red-600">{errors.industry}</p>
+                            )}
+                            <p className="mt-1 text-xs text-gray-500">
+                                Enter the type of business or industry you want to target
+                            </p>
+                        </div>
+
+                        {/* Location Input */}
+                        <div>
+                            <label htmlFor="location" className="block text-sm font-medium text-gray-700 mb-2">
+                                Location *
+                            </label>
+                            <input
+                                type="text"
+                                id="location"
+                                value={formData.location}
+                                onChange={(e) => handleInputChange("location", e.target.value)}
+                                placeholder="e.g. New York, NY or Miami, FL"
+                                className={`w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 ${
+                                    errors.location ? "border-red-500" : ""
+                                }`}
+                                disabled={isLoading}
+                            />
+                            {errors.location && (
+                                <p className="mt-1 text-sm text-red-600">{errors.location}</p>
+                            )}
+                            <p className="mt-1 text-xs text-gray-500">
+                                Enter city and state or specific area to search in
+                            </p>
+                        </div>
+                    </div>
+
+                    {/* Search Limit Input */}
+                    <div className="max-w-xs">
+                        <label htmlFor="search_limit" className="block text-sm font-medium text-gray-700 mb-2">
+                            Number of Leads
+                        </label>
+                        <input
+                            type="number"
+                            id="search_limit"
+                            min="1"
+                            max="200"
+                            value={formData.search_limit}
+                            onChange={(e) => handleInputChange("search_limit", parseInt(e.target.value) || 1)}
+                            className={`w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 ${
+                                errors.search_limit ? "border-red-500" : ""
+                            }`}
+                            disabled={isLoading}
+                        />
+                        {errors.search_limit && (
+                            <p className="mt-1 text-sm text-red-600">{errors.search_limit}</p>
+                        )}
+                        <p className="mt-1 text-xs text-gray-500">
+                            Maximum number of leads to generate (1-200)
+                        </p>
+                    </div>
+
+                    {/* Process Information */}
+                    <div className="bg-blue-50 border border-blue-200 rounded-md p-4">
+                        <h3 className="text-sm font-medium text-blue-800 mb-2">What we'll do:</h3>
+                        <ul className="text-sm text-blue-700 space-y-1">
+                            <li>• Scrape YellowPages for businesses matching your criteria</li>
+                            <li>• Visit each business website to find email addresses</li>
+                            <li>• Extract social media profiles (Instagram, Facebook, LinkedIn)</li>
+                            <li>• Find founder/owner names and additional contact information</li>
+                            <li>• Export everything to a clean CSV file for download</li>
+                        </ul>
+                    </div>
+
+                    {/* Submit Button */}
+                    <div className="flex justify-center">
+                        <button
+                            type="submit"
+                            disabled={isLoading}
+                            className={`px-8 py-3 rounded-md font-medium text-white transition-colors ${
+                                isLoading
+                                    ? "bg-gray-400 cursor-not-allowed"
+                                    : "bg-indigo-600 hover:bg-indigo-700 focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+                            }`}
+                        >
+                            {isLoading ? (
+                                <div className="flex items-center">
+                                    <svg className="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                    </svg>
+                                    Generating Leads...
+                                </div>
+                            ) : (
+                                "Generate Leads"
+                            )}
+                        </button>
+                    </div>
+
+                    {/* Example Searches */}
+                    <div className="mt-6 text-center">
+                        <p className="text-sm text-gray-500 mb-2">Popular searches:</p>
+                        <div className="flex flex-wrap justify-center gap-2">
+                            {[
+                                { industry: "restaurants", location: "Miami, FL" },
+                                { industry: "dental", location: "Austin, TX" },
+                                { industry: "plumbing", location: "Phoenix, AZ" },
+                                { industry: "marketing agency", location: "San Francisco, CA" }
+                            ].map((example, index) => (
+                                <button
+                                    key={index}
+                                    type="button"
+                                    onClick={() => {
+                                        setFormData(prev => ({ 
+                                            ...prev, 
+                                            industry: example.industry, 
+                                            location: example.location 
+                                        }));
+                                    }}
+                                    disabled={isLoading}
+                                    className="text-xs px-3 py-1 bg-gray-100 hover:bg-gray-200 rounded-full text-gray-700 transition-colors disabled:opacity-50"
+                                >
+                                    {example.industry} in {example.location}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                </form>
+            );
+        }
+
+        // Results Display Component
+        function ResultsDisplay({ result, error, isLoading }) {
+            const [downloadError, setDownloadError] = useState("");
+            const [isDownloading, setIsDownloading] = useState(false);
+
+            const handleDownload = async () => {
+                if (!result?.csv_filename) return;
+
+                try {
+                    setIsDownloading(true);
+                    setDownloadError("");
+
+                    const response = await fetch(
+                        `${API_BASE_URL}/api/v1/download/${result.csv_filename}`
+                    );
+
+                    if (!response.ok) {
+                        throw new Error("Failed to download file");
+                    }
+
+                    // Create blob and download
+                    const blob = await response.blob();
+                    const url = window.URL.createObjectURL(blob);
+                    const link = document.createElement("a");
+                    link.href = url;
+                    link.download = result.csv_filename;
+                    document.body.appendChild(link);
+                    link.click();
+                    link.remove();
+                    window.URL.revokeObjectURL(url);
+
+                } catch (error) {
+                    console.error("Download error:", error);
+                    setDownloadError("Failed to download file. Please try again.");
+                } finally {
+                    setIsDownloading(false);
+                }
+            };
+
+            // Loading state
+            if (isLoading) {
+                return (
+                    <div className="text-center py-8">
+                        <div className="inline-flex items-center px-6 py-3 bg-blue-50 rounded-lg">
+                            <svg className="animate-spin -ml-1 mr-3 h-5 w-5 text-blue-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                            </svg>
+                            <span className="text-blue-800 font-medium">Generating your leads...</span>
+                        </div>
+                        <p className="text-gray-600 mt-4 text-sm">
+                            This may take a few minutes. We're scraping YellowPages and enriching each lead with website data.
+                        </p>
+                    </div>
+                );
+            }
+
+            // Error state
+            if (error) {
+                return (
+                    <div className="rounded-md bg-red-50 p-4">
+                        <div className="flex">
+                            <div className="flex-shrink-0">
+                                <svg className="h-5 w-5 text-red-400" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                                    <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
+                                </svg>
+                            </div>
+                            <div className="ml-3">
+                                <h3 className="text-sm font-medium text-red-800">
+                                    Lead Generation Failed
+                                </h3>
+                                <div className="mt-2 text-sm text-red-700">
+                                    <p>{error}</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+
+            // Success state
+            if (result && result.status === "success") {
+                return (
+                    <div className="space-y-6">
+                        {/* Success Header */}
+                        <div className="rounded-md bg-green-50 p-4">
+                            <div className="flex">
+                                <div className="flex-shrink-0">
+                                    <svg className="h-5 w-5 text-green-400" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                                        <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                                    </svg>
+                                </div>
+                                <div className="ml-3">
+                                    <h3 className="text-sm font-medium text-green-800">
+                                        Leads Generated Successfully!
+                                    </h3>
+                                    <div className="mt-2 text-sm text-green-700">
+                                        <p>{result.message}</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Statistics */}
+                        <div className="bg-gray-50 rounded-lg p-6">
+                            <h3 className="text-lg font-medium text-gray-900 mb-4">Generation Summary</h3>
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <div className="bg-white p-4 rounded-md border">
+                                    <div className="text-2xl font-bold text-indigo-600">{result.leads_generated}</div>
+                                    <div className="text-sm text-gray-600">Total Leads Generated</div>
+                                </div>
+                                <div className="bg-white p-4 rounded-md border">
+                                    <div className="text-2xl font-bold text-green-600">
+                                        {new Date(result.timestamp).toLocaleDateString()}
+                                    </div>
+                                    <div className="text-sm text-gray-600">Generation Date</div>
+                                </div>
+                                <div className="bg-white p-4 rounded-md border">
+                                    <div className="text-2xl font-bold text-blue-600">CSV</div>
+                                    <div className="text-sm text-gray-600">Export Format</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Download Section */}
+                        {result.csv_filename && (
+                            <div className="bg-white border-2 border-dashed border-gray-300 rounded-lg p-6">
+                                <div className="text-center">
+                                    <svg className="mx-auto h-12 w-12 text-gray-400" stroke="currentColor" fill="none" viewBox="0 0 48 48" aria-hidden="true">
+                                        <path d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8m-12 4h.02" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+                                    </svg>
+                                    <div className="mt-4">
+                                        <h3 className="text-lg font-medium text-gray-900">Your leads are ready!</h3>
+                                        <p className="text-sm text-gray-600 mt-2">
+                                            Download your CSV file containing all the enriched business leads
+                                        </p>
+                                        <p className="text-xs text-gray-500 mt-1">
+                                            File: {result.csv_filename}
+                                        </p>
+                                    </div>
+                                    <div className="mt-6">
+                                        <button
+                                            type="button"
+                                            onClick={handleDownload}
+                                            disabled={isDownloading}
+                                            className="inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-md shadow-sm text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                                        >
+                                            {isDownloading ? (
+                                                <>
+                                                    <svg className="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                                                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                                    </svg>
+                                                    Downloading...
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <svg className="-ml-1 mr-2 h-5 w-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                                                        <path fillRule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clipRule="evenodd" />
+                                                    </svg>
+                                                    Download CSV File
+                                                </>
+                                            )}
+                                        </button>
+                                    </div>
+                                    {downloadError && (
+                                        <p className="text-sm text-red-600 mt-3">{downloadError}</p>
+                                    )}
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Data Information */}
+                        <div className="bg-blue-50 rounded-lg p-4">
+                            <h4 className="text-sm font-medium text-blue-800 mb-2">Your CSV file includes:</h4>
+                            <div className="grid grid-cols-2 gap-2 text-sm text-blue-700">
+                                <div>• Company Name</div>
+                                <div>• Website URL</div>
+                                <div>• Phone Number (YellowPages)</div>
+                                <div>• Email Address</div>
+                                <div>• Phone Number (Website)</div>
+                                <div>• Instagram Profile</div>
+                                <div>• Facebook Profile</div>
+                                <div>• LinkedIn Profile</div>
+                                <div>• Founder/Owner Name</div>
+                                <div>• Business Address</div>
+                            </div>
+                        </div>
+
+                        {/* Next Steps */}
+                        <div className="bg-amber-50 rounded-lg p-4">
+                            <h4 className="text-sm font-medium text-amber-800 mb-2">Next Steps:</h4>
+                            <ul className="text-sm text-amber-700 space-y-1">
+                                <li>• Import the CSV into your CRM or email marketing tool</li>
+                                <li>• Verify email addresses before sending campaigns</li>
+                                <li>• Personalize your outreach using the founder names</li>
+                                <li>• Connect on social media for warmer outreach</li>
+                            </ul>
+                        </div>
+                    </div>
+                );
+            }
+
+            return null;
+        }
+
+        // Main App Component
+        function App() {
+            const [result, setResult] = useState(null);
+            const [isLoading, setIsLoading] = useState(false);
+            const [error, setError] = useState(null);
+
+            const handleGenerationComplete = (result) => {
+                setResult(result);
+                setError(null);
+            };
+
+            const handleGenerationError = (error) => {
+                setError(error);
+                setResult(null);
+            };
+
+            const handleLoadingChange = (loading) => {
+                setIsLoading(loading);
+            };
+
+            return (
+                <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 py-8 px-4">
+                    <div className="max-w-4xl mx-auto">
+                        {/* Header */}
+                        <div className="text-center mb-8">
+                            <h1 className="text-4xl font-bold text-gray-900 mb-4">
+                                AI Lead Generation Machine
+                            </h1>
+                            <p className="text-lg text-gray-600 max-w-2xl mx-auto">
+                                Generate high-quality business leads by industry and location. 
+                                Our AI automatically scrapes YellowPages and enriches data with 
+                                email addresses, social media profiles, and founder information.
+                            </p>
+                        </div>
+
+                        {/* Main Content */}
+                        <div className="bg-white rounded-lg shadow-lg p-6 mb-8">
+                            <LeadGenerationForm
+                                onResult={handleGenerationComplete}
+                                onError={handleGenerationError}
+                                onLoadingChange={handleLoadingChange}
+                                isLoading={isLoading}
+                            />
+                        </div>
+
+                        {/* Results or Error Display */}
+                        {(result || error) && (
+                            <div className="bg-white rounded-lg shadow-lg p-6">
+                                <ResultsDisplay 
+                                    result={result}
+                                    error={error}
+                                    isLoading={isLoading}
+                                />
+                            </div>
+                        )}
+
+                        {/* Footer */}
+                        <div className="text-center mt-12 text-gray-500 text-sm">
+                            <p>© 2024 AI Lead Generation Machine. Built for agencies and companies.</p>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // Render the app
+        ReactDOM.render(<App />, document.getElementById('root'));
+    </script>
+</body>
+</html>
